@@ -1,4 +1,5 @@
-import { intakeSchema } from "../../../lib/leads/schema";
+import { intakeSchema, type ExtractedLead } from "../../../lib/leads/schema";
+import { routeLead } from "../../../lib/leads/route-lead";
 import { extractLead } from "../../../lib/leads/extract";
 import { enrichLead } from "../../../lib/leads/enrich";
 
@@ -18,17 +19,37 @@ export async function POST(request: Request) {
   }
 
   const apiKey = process.env.LLM_API_KEY;
-  if (!apiKey) return Response.json({ error: "Set LLM_API_KEY in the server environment" }, { status: 503 });
+  const databaseUrl = process.env.SUPABASE_URL;
+  const databaseKey = process.env.SUPABASE_SECRET_KEY;
+  if (!databaseUrl?.startsWith("https://") || !databaseKey) {
+    return Response.json({ error: "Database configuration is missing or invalid" }, { status: 503 });
+  }
+  let extracted: ExtractedLead;
+  let extractionError: string | undefined;
   try {
-    const extracted = await extractLead(input.data.raw_text, apiKey);
-    const enrichment = await enrichLead(extracted);
-    return Response.json({ stage: "enriched", persisted: false, extracted, enrichment });
+    if (!apiKey) throw new Error("Missing provider configuration");
+    extracted = await extractLead(input.data.raw_text, apiKey);
   } catch (error) {
-    return Response.json({
-      stage: "extraction_failed",
-      status: "NEEDS_REVIEW",
-      persisted: false,
-      error: error instanceof Error ? error.message : "Extraction failed",
-    }, { status: 502 });
+    extractionError = "Extraction unavailable: " + (error instanceof Error ? error.message : "Provider failed");
+    extracted = {
+      contact_name: null, email: null, company_name: null, company_domain: null, budget: null,
+      missing_fields: ["contact_name", "email", "company_name", "company_domain", "budget"],
+      intent: "UNKNOWN", urgency: "LOW", confidence_score: 0, summary: "Extraction unavailable. Review original message.",
+    };
+  }
+  const enrichment = await enrichLead(extracted);
+  const result = { extracted, enrichment, ...routeLead(extracted, enrichment, extractionError) };
+  try {
+    const response = await fetch(new URL("/rest/v1/leads?select=id", databaseUrl), {
+      method: "POST", redirect: "error", signal: AbortSignal.timeout(8000),
+      headers: { apikey: databaseKey, "Content-Type": "application/json", Prefer: "return=representation" },
+      body: JSON.stringify({ ...input.data, ...result }),
+    });
+    if (!response.ok) throw new Error("Insert failed");
+    const [row] = await response.json();
+    if (typeof row?.id !== "string") throw new Error("Missing saved ID");
+    return Response.json({ lead_id: row.id, ...result }, { status: 201 });
+  } catch {
+    return Response.json({ error: "Could not confirm the lead was saved in Supabase" }, { status: 503 });
   }
 }
