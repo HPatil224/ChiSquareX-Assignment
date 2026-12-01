@@ -1,4 +1,5 @@
 import { intakeSchema } from "../../../lib/leads/schema";
+import { extractLead } from "../../../lib/leads/extract";
 
 export const runtime = "nodejs";
 
@@ -15,5 +16,17 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid lead input", issues: input.error.issues.map(({ path, message }) => ({ path, message })) }, { status: 400 });
   }
 
-  return Response.json({ error: "Lead processing is not configured yet" }, { status: 503 });
+  const apiKey = process.env.LLM_API_KEY;
+  if (!apiKey) return Response.json({ error: "Set LLM_API_KEY in the server environment" }, { status: 503 });
+  try {
+    const extracted = await extractLead(input.data.raw_text, apiKey);
+    return Response.json({ stage: "extracted", persisted: false, extracted });
+  } catch (error) {
+    return Response.json({
+      stage: "extraction_failed",
+      status: "NEEDS_REVIEW",
+      persisted: false,
+      error: error instanceof Error ? error.message : "Extraction failed",
+    }, { status: 502 });
+  }
 }

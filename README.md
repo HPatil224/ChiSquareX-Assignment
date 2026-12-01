@@ -10,4 +10,4 @@ The server configuration template is `.env.example`. Store real values in `.env.
 
 ## Ingestion status
 
-`POST /api/ingest` validates JSON and the required `source` and `raw_text` fields. Invalid requests return HTTP 400 with JSON details. Valid requests currently return HTTP 503 until processing and persistence are connected.
+`POST /api/ingest` validates the request, sends the message to Groq, and validates the extracted fields with Zod. Configure a server-side Groq key in `LLM_API_KEY`. The default model is `openai/gpt-oss-20b`. Invalid inputs return 400. Successful extractions currently return `stage: "extracted"` and `persisted: false`. Enrichment, final routing and database writes are pending.
