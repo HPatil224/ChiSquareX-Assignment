@@ -1,5 +1,6 @@
 import { intakeSchema } from "../../../lib/leads/schema";
 import { extractLead } from "../../../lib/leads/extract";
+import { enrichLead } from "../../../lib/leads/enrich";
 
 export const runtime = "nodejs";
 
@@ -20,7 +21,8 @@ export async function POST(request: Request) {
   if (!apiKey) return Response.json({ error: "Set LLM_API_KEY in the server environment" }, { status: 503 });
   try {
     const extracted = await extractLead(input.data.raw_text, apiKey);
-    return Response.json({ stage: "extracted", persisted: false, extracted });
+    const enrichment = await enrichLead(extracted);
+    return Response.json({ stage: "enriched", persisted: false, extracted, enrichment });
   } catch (error) {
     return Response.json({
       stage: "extraction_failed",

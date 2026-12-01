@@ -10,4 +10,4 @@ The server configuration template is `.env.example`. Store real values in `.env.
 
 ## Ingestion status
 
-`POST /api/ingest` validates the request, sends the message to Groq, and validates the extracted fields with Zod. Configure a server-side Groq key in `LLM_API_KEY`. The default model is `openai/gpt-oss-20b`. Invalid inputs return 400. Successful extractions currently return `stage: "extracted"` and `persisted: false`. Enrichment, final routing and database writes are pending.
+`POST /api/ingest` validates the request, sends the message to Groq, and validates the extracted fields with Zod. Configure a server-side Groq key in `LLM_API_KEY`. The default model is `openai/gpt-oss-20b`. Invalid inputs return 400. After extraction the backend checks email MX records and probes the company website over HTTPS. The website check uses public IPv4 addresses, records redirects without following them, and has a five-second deadline. The endpoint returns `stage: "enriched"`, the verification results, and `persisted: false`. Final routing and database writes are pending.
