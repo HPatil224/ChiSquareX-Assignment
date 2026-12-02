@@ -244,3 +244,8 @@ main {
 .review-buttons { display: flex; gap: 10px; margin-top: 14px; }
 .review-buttons button { padding: 8px 16px; background: white; color: #174a3c; border: 1px solid #aebfb5; }
 .review-buttons button:first-child { color: white; background: #17644d; }
+
+.batch { margin: 16px 0; overflow-wrap: anywhere; }
+.batch input { max-width: 100%; }
+.batch-results { max-height: 18rem; overflow: auto; padding-left: 2rem; }
+.batch-results li { padding: 4px 0; }

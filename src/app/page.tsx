@@ -1,5 +1,6 @@
 import Link from "next/link";
 import IntakeForm from "./intake-form";
+import BatchForm from "./batch-form";
 import { ReviewForm } from "./review-form";
 import { WebhookControl } from "./webhook-control";
 import { canSend, getDestination } from "../lib/webhook";
@@ -27,7 +28,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
   ]);
   return <><header><b>ChiSquareX</b><span>Lead operations</span></header><main>
     <h1>Lead intake &amp; triage</h1>
-    <div className="workspace"><div><IntakeForm/><WebhookControl host={host}/></div><section className="panel inbox"><div className="rowhead"><h2>Lead inbox</h2><a download href={status ? `/api/export?status=${status}` : "/api/export"}>Export CSV</a></div>
+    <div className="workspace"><div><IntakeForm/><BatchForm/><WebhookControl host={host}/></div><section className="panel inbox"><div className="rowhead"><h2>Lead inbox</h2><a download href={status ? `/api/export?status=${status}` : "/api/export"}>Export CSV</a></div>
       <nav aria-label="Filter leads by status">{[undefined, ...Object.keys(statuses) as LeadStatus[]].map(filter =>
         <Link scroll={false} key={filter ?? "all"} aria-current={status === filter ? "page" : undefined} href={inboxLink(filter)}>{filter ? statuses[filter] : "All"}</Link>
       )}</nav>
