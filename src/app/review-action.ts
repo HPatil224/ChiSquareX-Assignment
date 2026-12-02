@@ -1,11 +1,11 @@
-"use server";
+import "server-only";
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { extractedSchema } from "../lib/leads/schema";
 import { enrichLead } from "../lib/leads/enrich";
 
-export async function reviewLead(id: string, _previous: string, form: FormData): Promise<string> {
+export async function reviewLead(id: string, form: FormData): Promise<string> {
   const decision = form.get("decision");
   if (!z.uuid().safeParse(id).success || (decision !== "APPROVED" && decision !== "REJECTED")) {
     return "Invalid review request.";

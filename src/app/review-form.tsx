@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
+import { useRouter } from "next/navigation";
 import type { ExtractedLead } from "../lib/leads/schema";
-import { reviewLead } from "./review-action";
 
 const labels = {
   contact_name: "Contact name", email: "Email", company_name: "Company name",
@@ -10,7 +10,17 @@ const labels = {
 } as const;
 
 export function ReviewForm({ id, lead }: { id: string; lead: ExtractedLead }) {
-  const [message, action, pending] = useActionState(reviewLead.bind(null, id), "");
+  const router = useRouter();
+  const [message, action, pending] = useActionState(async (_previous: string, form: FormData) => {
+    try {
+      const response = await fetch(`/api/leads/${id}/review`, { method: "POST", body: form });
+      const result = await response.json();
+      if (response.ok) router.refresh();
+      return String(result.message);
+    } catch {
+      return "Could not confirm the decision. Refresh to check the lead.";
+    }
+  }, "");
   return <form action={action} className="review-form">
     <fieldset disabled={pending}><legend>Review lead</legend>
       {Object.entries(labels).map(([field, label]) => <label key={field}>{label}
