@@ -1,5 +1,6 @@
 import Link from "next/link";
 import IntakeForm from "./intake-form";
+import { ReviewForm } from "./review-form";
 import { statuses, isLeadStatus, type LeadStatus } from "../lib/leads/status";
 import type { ExtractedLead } from "../lib/leads/schema";
 import type { enrichLead } from "../lib/leads/enrich";
@@ -60,6 +61,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
               <dt>Routing decision</dt><dd>{statuses[row.status]} · {row.routing_reason}</dd>
               <dt>Webhook delivery</dt><dd>No delivery attempt recorded.</dd>
             </dl>
+            {row.status === "NEEDS_REVIEW" && <ReviewForm id={row.id} lead={row.extracted}/>}
           </details>
         </article>)}
         {(page > 1 || rows.length > pageSize) && <footer>{page > 1 && <Link href={inboxLink(status,page-1)}>Previous</Link>}<span>Page {page}</span>{rows.length > pageSize && <Link href={inboxLink(status,page+1)}>Next</Link>}</footer>}

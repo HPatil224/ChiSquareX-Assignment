@@ -239,3 +239,8 @@ main {
 .lead-details dd { margin: 0; }
 .lead-details pre, .original-message { white-space: pre-wrap; overflow-wrap: anywhere; }
 .lead-details pre { margin: 0; font: 13px/1.55 Consolas, monospace; }
+.review-form legend { font-weight: 650; }
+.review-form input { width: 100%; padding: 9px; border: 1px solid #aebfb5; border-radius: 6px; font: inherit; }
+.review-buttons { display: flex; gap: 10px; margin-top: 14px; }
+.review-buttons button { padding: 8px 16px; background: white; color: #174a3c; border: 1px solid #aebfb5; }
+.review-buttons button:first-child { color: white; background: #17644d; }
