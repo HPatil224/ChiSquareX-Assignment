@@ -1,12 +1,15 @@
 import Link from "next/link";
 import IntakeForm from "./intake-form";
 import { statuses, isLeadStatus, type LeadStatus } from "../lib/leads/status";
+import type { ExtractedLead } from "../lib/leads/schema";
+import type { enrichLead } from "../lib/leads/enrich";
 import "./dashboard.css";
 
 export const dynamic = "force-dynamic";
 const pageSize = 20;
 type Row = { id: string; source: string; status: LeadStatus; created_at: string; routing_reason: string;
-  extracted: { contact_name: string | null; company_name: string | null; summary: string } };
+  raw_text: string; external_id: string | null; extracted: ExtractedLead;
+  enrichment: Awaited<ReturnType<typeof enrichLead>> };
 
 function inboxLink(status: LeadStatus | undefined, page = 1) {
   const params = new URLSearchParams();
@@ -19,7 +22,7 @@ async function getLeads(status: LeadStatus | undefined, page: number): Promise<R
   const url = new URL("/rest/v1/leads", process.env.SUPABASE_URL);
   if (url.protocol !== "https:" || !process.env.SUPABASE_SECRET_KEY) throw new Error("Database configuration unavailable");
   url.search = new URLSearchParams({
-    select: "id,source,status,created_at,routing_reason,extracted",
+    select: "id,source,status,created_at,routing_reason,extracted,raw_text,external_id,enrichment",
     order: "created_at.desc,id.desc", limit: String(pageSize + 1), offset: String((page - 1) * pageSize),
   }).toString();
   if (status) url.searchParams.set("status", "eq." + status);
@@ -45,6 +48,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
           <div className="rowhead"><strong>{row.extracted.company_name || row.extracted.contact_name || "Unnamed lead"}</strong><span className="badge" data-status={row.status}>{statuses[row.status]}</span></div>
           <p>{row.extracted.summary}</p><p className="reason">{row.routing_reason}</p>
           <small>{row.source.toUpperCase()} · {new Date(row.created_at).toLocaleString("en-GB",{timeZone:"UTC"})} UTC</small>
+          <details className="lead-details">
+            <summary>View lead details</summary>
+            <dl>
+              <dt>Lead ID</dt><dd>{row.id}</dd>
+              {row.external_id && <><dt>External ID</dt><dd>{row.external_id}</dd></>}
+              <dt>Saved at</dt><dd><time dateTime={row.created_at}>{new Date(row.created_at).toISOString()}</time></dd>
+              <dt>Original message</dt><dd className="original-message">{row.raw_text}</dd>
+              <dt>Extracted JSON</dt><dd><pre>{JSON.stringify(row.extracted, null, 2)}</pre></dd>
+              <dt>Verification results</dt><dd><pre>{JSON.stringify(row.enrichment, null, 2)}</pre></dd>
+              <dt>Routing decision</dt><dd>{statuses[row.status]} · {row.routing_reason}</dd>
+              <dt>Webhook delivery</dt><dd>No delivery attempt recorded.</dd>
+            </dl>
+          </details>
         </article>)}
         {(page > 1 || rows.length > pageSize) && <footer>{page > 1 && <Link href={inboxLink(status,page-1)}>Previous</Link>}<span>Page {page}</span>{rows.length > pageSize && <Link href={inboxLink(status,page+1)}>Next</Link>}</footer>}
       </>}
