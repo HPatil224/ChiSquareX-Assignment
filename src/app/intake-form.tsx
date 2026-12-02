@@ -32,7 +32,7 @@ export default function IntakeForm() {
       });
       const data = await response.json();
       if (!response.ok || !isLeadStatus(data.status) || !data.lead_id) throw new Error(data.error || "Could not confirm the lead was saved.");
-      setSaved({ id: data.lead_id, status: data.status, reason: data.routing_reason });
+      setSaved({ id: data.lead_id, status: data.status, reason: (data.duplicate ? "Duplicate submission. Showing the original lead. " : "") + data.routing_reason });
       setMessage("");
       router.refresh();
     } catch (cause) {
@@ -62,3 +62,4 @@ export default function IntakeForm() {
     {saved && <div className="receipt" role="status"><strong>Lead saved · <Link href={`/?status=${saved.status}`}>{statuses[saved.status]}</Link></strong><p>{saved.reason}</p><small>{saved.id}</small></div>}
   </section>;
 }
+
