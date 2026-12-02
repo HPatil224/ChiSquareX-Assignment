@@ -1,6 +1,8 @@
 import Link from "next/link";
 import IntakeForm from "./intake-form";
 import { ReviewForm } from "./review-form";
+import { WebhookControl } from "./webhook-control";
+import { canSend, getDestination, type Delivery } from "../lib/webhook";
 import { statuses, isLeadStatus, type LeadStatus } from "../lib/leads/status";
 import type { ExtractedLead } from "../lib/leads/schema";
 import type { enrichLead } from "../lib/leads/enrich";
@@ -8,7 +10,7 @@ import "./dashboard.css";
 
 export const dynamic = "force-dynamic";
 const pageSize = 20;
-type Row = { id: string; source: string; status: LeadStatus; created_at: string; routing_reason: string;
+type Row = Delivery & { id: string; source: string; status: LeadStatus; created_at: string; routing_reason: string;
   raw_text: string; external_id: string | null; extracted: ExtractedLead;
   enrichment: Awaited<ReturnType<typeof enrichLead>> };
 
@@ -23,7 +25,7 @@ async function getLeads(status: LeadStatus | undefined, page: number): Promise<R
   const url = new URL("/rest/v1/leads", process.env.SUPABASE_URL);
   if (url.protocol !== "https:" || !process.env.SUPABASE_SECRET_KEY) throw new Error("Database configuration unavailable");
   url.search = new URLSearchParams({
-    select: "id,source,status,created_at,routing_reason,extracted,raw_text,external_id,enrichment",
+    select: "id,source,status,created_at,routing_reason,extracted,raw_text,external_id,enrichment,webhook_state,webhook_started_at,webhook_version,webhook_attempts",
     order: "created_at.desc,id.desc", limit: String(pageSize + 1), offset: String((page - 1) * pageSize),
   }).toString();
   if (status) url.searchParams.set("status", "eq." + status);
@@ -36,10 +38,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
   const query = await searchParams;
   const status = isLeadStatus(query.status) ? query.status : undefined;
   const page = Math.max(1, Math.min(1000000, Number.parseInt(query.page ?? "", 10) || 1));
-  const rows = await getLeads(status, page).catch(() => null);
+  const [rows, host] = await Promise.all([
+    getLeads(status, page).catch(() => null),
+    getDestination().then(url => url ? new URL(url).hostname : null).catch(() => "Settings unavailable"),
+  ]);
   return <><header><b>ChiSquareX</b><span>Lead operations</span></header><main>
     <h1>Lead intake &amp; triage</h1>
-    <div className="workspace"><IntakeForm/><section className="panel inbox"><h2>Lead inbox</h2>
+    <div className="workspace"><div><IntakeForm/><WebhookControl host={host}/></div><section className="panel inbox"><h2>Lead inbox</h2>
       <nav aria-label="Filter leads by status">{[undefined, ...Object.keys(statuses) as LeadStatus[]].map(filter =>
         <Link scroll={false} key={filter ?? "all"} aria-current={status === filter ? "page" : undefined} href={inboxLink(filter)}>{filter ? statuses[filter] : "All"}</Link>
       )}</nav>
@@ -59,7 +64,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
               <dt>Extracted JSON</dt><dd><pre>{JSON.stringify(row.extracted, null, 2)}</pre></dd>
               <dt>Verification results</dt><dd><pre>{JSON.stringify(row.enrichment, null, 2)}</pre></dd>
               <dt>Routing decision</dt><dd>{statuses[row.status]} · {row.routing_reason}</dd>
-              <dt>Webhook delivery</dt><dd>No delivery attempt recorded.</dd>
+              <dt>Webhook delivery</dt><dd>{row.webhook_state ?? "No delivery attempt recorded."}
+                {row.webhook_attempts.length > 0 && <ol>{row.webhook_attempts.map((attempt, index) => <li key={index}>
+                  {attempt.at} · {attempt.host ?? "No receiver"} · {attempt.http !== null && `HTTP ${attempt.http} `}{attempt.error ?? "Delivered"}
+                </li>)}</ol>}
+                {canSend(row) && <WebhookControl id={row.id}/>}
+              </dd>
             </dl>
             {row.status === "NEEDS_REVIEW" && <ReviewForm id={row.id} lead={row.extracted}/>}
           </details>

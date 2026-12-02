@@ -2,6 +2,7 @@ import { intakeSchema, type ExtractedLead } from "../../../lib/leads/schema";
 import { routeLead } from "../../../lib/leads/route-lead";
 import { extractLead } from "../../../lib/leads/extract";
 import { enrichLead } from "../../../lib/leads/enrich";
+import { deliverLead } from "../../../lib/webhook";
 
 export const runtime = "nodejs";
 
@@ -43,11 +44,14 @@ export async function POST(request: Request) {
     const response = await fetch(new URL("/rest/v1/leads?select=id", databaseUrl), {
       method: "POST", redirect: "error", signal: AbortSignal.timeout(8000),
       headers: { apikey: databaseKey, "Content-Type": "application/json", Prefer: "return=representation" },
-      body: JSON.stringify({ ...input.data, ...result }),
+      body: JSON.stringify({ ...input.data, ...result, webhook_state: result.status === "AUTO_QUALIFIED" ? "pending" : null }),
     });
     if (!response.ok) throw new Error("Insert failed");
     const [row] = await response.json();
     if (typeof row?.id !== "string") throw new Error("Missing saved ID");
+    if (result.status === "AUTO_QUALIFIED") {
+      await deliverLead(row.id).catch(() => console.error("Webhook attempt unconfirmed for", row.id));
+    }
     return Response.json({ lead_id: row.id, ...result }, { status: 201 });
   } catch {
     return Response.json({ error: "Could not confirm the lead was saved in Supabase" }, { status: 503 });

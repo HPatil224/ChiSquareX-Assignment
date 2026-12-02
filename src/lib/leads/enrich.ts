@@ -1,18 +1,11 @@
 import { Resolver } from "node:dns/promises";
 import { get } from "node:https";
-import { BlockList, isIP } from "node:net";
+import { isIP } from "node:net";
+import { publicAddress } from "./public-address";
 import { domainToASCII } from "node:url";
 import type { ExtractedLead } from "./schema";
 
 const freeProviders = new Set(["gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "yahoo.com", "icloud.com", "aol.com", "proton.me", "protonmail.com"]);
-const blocked = new BlockList();
-for (const [network, prefix] of [
-  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8],
-  ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.0.2.0", 24],
-  ["192.88.99.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["198.51.100.0", 24],
-  ["203.0.113.0", 24], ["224.0.0.0", 4], ["240.0.0.0", 4],
-] as const) blocked.addSubnet(network, prefix);
-
 function hostname(value: string) {
   if (/[\s/@:#?\\%]/.test(value)) throw new Error("Expected a domain name");
   const name = domainToASCII(value).toLowerCase();
@@ -73,7 +66,7 @@ export async function enrichLead(lead: ExtractedLead) {
         if (!company || freeProviders.has(company.toLowerCase())) return;
         const host = hostname(company);
         const addresses = await resolver.resolve4(host);
-        if (!addresses.length || addresses.some(ip => blocked.check(ip))) throw new Error("No safe public IPv4 destination");
+        if (!addresses.length || !addresses.every(publicAddress)) throw new Error("No safe public IPv4 destination");
         const page = await readWebsite(host, addresses[0], signal);
         status = page.status;
         title = page.title;

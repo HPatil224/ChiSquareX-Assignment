@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { extractedSchema } from "../lib/leads/schema";
 import { enrichLead } from "../lib/leads/enrich";
+import { deliverLead } from "../lib/webhook";
 
 export async function reviewLead(id: string, form: FormData): Promise<string> {
   const decision = form.get("decision");
@@ -36,6 +37,7 @@ export async function reviewLead(id: string, form: FormData): Promise<string> {
     const changedDomain = previous.extracted.email !== extracted.email || previous.extracted.company_domain !== extracted.company_domain;
     const update = {
       extracted, status: decision,
+      webhook_state: decision === "APPROVED" ? "pending" : null,
       routing_reason: `${previous.routing_reason} Reviewer ${decision.toLowerCase()} this lead at ${new Date().toISOString()}.`,
       ...(changedDomain ? { enrichment: await enrichLead(extracted) } : {}),
     };
@@ -51,5 +53,8 @@ export async function reviewLead(id: string, form: FormData): Promise<string> {
     return "Could not confirm the review was saved. Refresh to check the current status.";
   }
   revalidatePath("/");
+  if (decision === "APPROVED") {
+    await deliverLead(id).catch(() => console.error("Webhook attempt unconfirmed for", id));
+  }
   return "Review saved.";
 }
