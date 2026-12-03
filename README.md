@@ -1,6 +1,16 @@
 # ChiSquareX Lead Intake & Triage
 
-Next.js and TypeScript application for the ChiSquareX winter internship assignment. The initial scaffold includes request validation, an extraction schema, and a Supabase migration.
+Next.js and TypeScript application for the ChiSquareX winter internship assignment. The dashboard accepts individual leads and CSV uploads, shows verification and routing results, and lets reviewers approve or reject leads.
+
+## Test the live API
+
+Open the [public dashboard](https://chisquarex-nine.vercel.app/) or submit this support inquiry from PowerShell. The endpoint accepts JSON without credentials.
+
+```powershell
+'{"source":"email","raw_text":"Please help me fix the billing error on support ticket CSX-README-47."}' | curl.exe -sS -i -H "Content-Type: application/json" --data-binary "@-" "https://chisquarex-nine.vercel.app/api/ingest"
+```
+
+A new message returns HTTP 201 with a lead ID, status, extracted fields, enrichment and routing reason. Repeating the example returns HTTP 200 with the same lead ID and `duplicate: true`. Change the ticket number to test a fresh submission.
 
 ## Local development
 
